@@ -3,168 +3,287 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HTML Canvas Basketball</title>
+    <title>Geometry Dash-like Game</title>
     <style>
         body {
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            background-color: #333; /* Dark background */
+            background-color: #1a1a1a;
             color: white;
-            font-family: sans-serif;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             margin: 0;
             height: 100vh;
         }
 
-        canvas {
-            background-color: #61b8ff; /* A sky blue color for the background */
-            border: 2px solid #fff;
+        #gameCanvas {
+            background-color: #000;
+            border: 2px solid #ccc;
+        }
+
+        #ui-container {
+            margin-top: 20px;
+            display: flex;
+            justify-content: space-around;
+            width: 800px;
+        }
+
+        .ui-panel {
+            text-align: center;
+            padding: 10px 20px;
+            border: 1px solid #444;
+            border-radius: 5px;
+            background-color: #333;
+        }
+
+        #level-select-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 5px;
+            width: 800px;
+            margin-top: 10px;
+        }
+
+        .level-button {
+            background-color: #555;
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            text-align: center;
+            text-decoration: none;
+            cursor: pointer;
+            border-radius: 3px;
+        }
+
+        .level-button:hover {
+            background-color: #777;
         }
     </style>
 </head>
 <body>
-    <h1>HTML Canvas Basketball</h1>
+    <h1>HTML Geometry Dash</h1>
     <canvas id="gameCanvas" width="800" height="400"></canvas>
+    <div id="ui-container">
+        <div class="ui-panel">Speedrun Timer: <span id="timer-display">00:00.000</span></div>
+        <div class="ui-panel">Current Level: <span id="level-display">1</span></div>
+    </div>
+    <div id="level-select-container"></div>
+
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
+        const levelDisplay = document.getElementById('level-display');
+        const timerDisplay = document.getElementById('timer-display');
+        const levelSelectContainer = document.getElementById('level-select-container');
 
-        const player = {
-            x: 100,
-            y: 350,
-            width: 40,
-            height: 50,
-            color: 'blue',
-            speed: 5,
+        // Game constants
+        const GRAVITY = 0.5;
+        const JUMP_STRENGTH = -10;
+        const PLAYER_SPEED = 5;
+        const TILE_SIZE = 40;
+        const PLAYER_SIZE = 30;
+
+        // Player object
+        let player = {
+            x: 50,
+            y: canvas.height - TILE_SIZE - PLAYER_SIZE,
+            width: PLAYER_SIZE,
+            height: PLAYER_SIZE,
+            yVelocity: 0,
             isJumping: false,
-            yVelocity: 0,
-            isDunking: false,
         };
 
-        const ai = {
-            x: 650,
-            y: 350,
-            width: 40,
-            height: 50,
-            color: 'red',
-            speed: 3,
-        };
+        // Timer variables
+        let startTime = 0;
+        let timerInterval = null;
+        let isTimerRunning = false;
+        let isGameOver = false;
 
-        const hoop = {
-            x: 700,
-            y: 150,
-            width: 50,
-            height: 100,
-            color: 'gray',
-            backboardHeight: 80,
-            netHeight: 20,
-            netColor: 'white',
-        };
-
-        const ball = {
-            x: player.x + player.width,
-            y: player.y,
-            radius: 10,
-            color: 'orange',
-            isShot: false,
-            xVelocity: 0,
-            yVelocity: 0,
-        };
-
-        // Physics constants
-        const gravity = 0.5;
-        const jumpPower = -15;
-
-        // Input handling
+        // Key press handling
         const keys = {};
-        document.addEventListener('keydown', (e) => keys[e.key] = true);
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            handleKeyInput(e.key);
+        });
         document.addEventListener('keyup', (e) => keys[e.key] = false);
 
-        // Double spacebar detection
-        let lastSpacePressTime = 0;
-        const doublePressDelay = 300; // milliseconds
+        function handleKeyInput(key) {
+            if (isGameOver) return;
 
-        function handleInput() {
-            // Left/Right Movement
-            if (keys['a']) player.x -= player.speed;
-            if (keys['d']) player.x += player.speed;
+            // ArrowUp to jump
+            if (key === 'ArrowUp' && !player.isJumping) {
+                player.yVelocity = JUMP_STRENGTH;
+                player.isJumping = true;
+            }
 
-            // Boundary check
-            if (player.x < 0) player.x = 0;
-            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
-
-            // Single space for jump/shot
-            if (keys[' '] && !player.isJumping) {
-                const currentTime = Date.now();
-                // Check for double press
-                if (currentTime - lastSpacePressTime < doublePressDelay && isNearHoop()) {
-                    // Double press for Dunk
-                    player.isDunking = true;
-                    ball.isShot = false; // Reset shot
+            // 'P' key to pause/resume timer
+            if (key === 'p') {
+                if (isTimerRunning) {
+                    stopTimer();
                 } else {
-                    // Single press for jump/shot
-                    player.isJumping = true;
-                    player.yVelocity = jumpPower;
-                    // The ball is shot when the spacebar is pressed
-                    if (!ball.isShot) {
-                        ball.isShot = true;
-                        ball.xVelocity = 10;
-                        ball.yVelocity = jumpPower * 0.8;
-                    }
+                    startTimer();
                 }
-                lastSpacePressTime = currentTime;
             }
         }
 
-        function isNearHoop() {
-            const hoopCenter = hoop.x + hoop.width / 2;
-            const playerCenter = player.x + player.width / 2;
-            const distance = Math.abs(hoopCenter - playerCenter);
-            return distance < 100; // Customizable distance for dunking
+        // Level data: 50 levels of increasing difficulty
+        // This is where you would define your level layouts
+        const levels = [];
+
+        // Example level data (you can add 49 more levels)
+        levels.push([
+            '................',
+            '................',
+            '................',
+            '............###.',
+            '.......###.##...',
+            '....##.##.##....',
+            'S...####....E..#',
+        ]);
+        // Level 2, with more spikes
+        levels.push([
+            '................',
+            '................',
+            '................',
+            '..^.^^...^....^^',
+            '..#..#...#....##',
+            'S.......##.....E',
+        ]);
+        // Add 48 more progressively harder levels...
+        for (let i = 3; i <= 50; i++) {
+            levels.push(generateProceduralLevel(i));
+        }
+
+        // Generate levels dynamically for progressive difficulty
+        function generateProceduralLevel(levelNum) {
+            const level = [];
+            const levelLength = 16 + (levelNum * 2); // Levels get longer
+            const spikeDensity = 0.05 + (levelNum / 50) * 0.1; // More spikes as levels increase
+
+            for (let y = 0; y < 7; y++) {
+                level[y] = '';
+                for (let x = 0; x < levelLength; x++) {
+                    if (y === 6) { // Bottom row
+                        level[y] += '#';
+                    } else if (Math.random() < spikeDensity) {
+                        level[y] += '^';
+                    } else {
+                        level[y] += '.';
+                    }
+                }
+            }
+            // Add start (S) and end (E) points
+            level[6] = 'S' + level[6].substring(1, level[6].length - 1) + 'E';
+            return level;
+        }
+
+        let currentLevelIndex = 0;
+        let currentLevel = levels[currentLevelIndex];
+
+        function loadLevel(levelIndex) {
+            currentLevelIndex = levelIndex;
+            currentLevel = levels[currentLevelIndex];
+            player.x = 50;
+            player.y = canvas.height - TILE_SIZE - PLAYER_SIZE;
+            isGameOver = false;
+            levelDisplay.textContent = currentLevelIndex + 1;
+            resetTimer();
+        }
+
+        // Create level selection buttons
+        function createLevelSelectButtons() {
+            levelSelectContainer.innerHTML = '';
+            levels.forEach((_, index) => {
+                const button = document.createElement('button');
+                button.className = 'level-button';
+                button.textContent = `Level ${index + 1}`;
+                button.onclick = () => loadLevel(index);
+                levelSelectContainer.appendChild(button);
+            });
+        }
+
+        // Speedrun timer functions
+        function startTimer() {
+            if (!isTimerRunning) {
+                startTime = Date.now();
+                isTimerRunning = true;
+                timerInterval = setInterval(updateTimer, 10);
+            }
+        }
+
+        function stopTimer() {
+            if (isTimerRunning) {
+                isTimerRunning = false;
+                clearInterval(timerInterval);
+            }
+        }
+
+        function resetTimer() {
+            stopTimer();
+            timerDisplay.textContent = '00:00.000';
+        }
+
+        function updateTimer() {
+            if (isTimerRunning) {
+                const elapsedTime = Date.now() - startTime;
+                const minutes = Math.floor(elapsedTime / 60000);
+                const seconds = Math.floor((elapsedTime % 60000) / 1000);
+                const milliseconds = elapsedTime % 1000;
+                timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(milliseconds).padStart(3, '0')}`;
+            }
+        }
+
+        // Game loop
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
         }
 
         function update() {
+            if (isGameOver) return;
+
             // Player physics
-            if (player.isJumping) {
-                player.y += player.yVelocity;
-                player.yVelocity += gravity;
-                // Check if player has landed
-                if (player.y >= 350) {
-                    player.y = 350;
-                    player.isJumping = false;
-                    player.yVelocity = 0;
-                }
+            player.yVelocity += GRAVITY;
+            player.y += player.yVelocity;
+
+            // Collision with spikes
+            if (checkSpikeCollision()) {
+                isGameOver = true;
+                stopTimer();
+                setTimeout(() => {
+                    alert('Game Over! You hit a spike.');
+                    loadLevel(currentLevelIndex);
+                }, 100);
+                return;
             }
 
-            // AI movement (simple chase logic)
-            if (ai.x < player.x) ai.x += ai.speed;
-            if (ai.x > player.x) ai.x -= ai.speed;
+            // Move player automatically to the right
+            player.x += PLAYER_SPEED;
 
-            // Ball physics
-            if (ball.isShot) {
-                ball.x += ball.xVelocity;
-                ball.y += ball.yVelocity;
-                ball.yVelocity += gravity;
-            } else {
-                // Ball stays with player
-                ball.x = player.x + player.width / 2;
-                ball.y = player.y;
+            // Collision with ground
+            const groundY = canvas.height - TILE_SIZE - player.height;
+            if (player.y >= groundY) {
+                player.y = groundY;
+                player.yVelocity = 0;
+                player.isJumping = false;
             }
 
-            // Dunk animation
-            if (player.isDunking) {
-                // Move towards the hoop
-                if (player.x < hoop.x - 20) {
-                    player.x += player.speed + 2;
-                    player.yVelocity = 0; // Stop jumping
-                } else {
-                    // "Dunk" the ball
-                    ball.x = hoop.x + hoop.width / 2;
-                    ball.y = hoop.y + hoop.netHeight;
-                    ball.isShot = false;
-                    player.isDunking = false;
-                }
+            // Check win condition
+            if (checkWinCondition()) {
+                isGameOver = true;
+                stopTimer();
+                setTimeout(() => {
+                    alert(`Level ${currentLevelIndex + 1} Complete! Time: ${timerDisplay.textContent}`);
+                    if (currentLevelIndex < levels.length - 1) {
+                        loadLevel(currentLevelIndex + 1);
+                    } else {
+                        alert('You beat all 50 levels!');
+                        resetTimer();
+                    }
+                }, 100);
             }
         }
 
@@ -172,43 +291,81 @@
             // Clear canvas
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Draw court
-            ctx.fillStyle = '#4CAF50'; /* Green court color */
-            ctx.fillRect(0, 390, canvas.width, 10); /* Floor */
-
-            // Draw hoop
-            ctx.fillStyle = hoop.color;
-            ctx.fillRect(hoop.x, hoop.y, hoop.width, hoop.backboardHeight); /* Backboard */
-            ctx.strokeStyle = hoop.netColor;
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(hoop.x + 10, hoop.y + hoop.backboardHeight);
-            ctx.lineTo(hoop.x + 40, hoop.y + hoop.backboardHeight);
-            ctx.stroke();
+            // Draw level elements
+            drawLevel();
 
             // Draw player
-            ctx.fillStyle = player.color;
+            ctx.fillStyle = 'cyan';
             ctx.fillRect(player.x, player.y, player.width, player.height);
+        }
 
-            // Draw AI
-            ctx.fillStyle = ai.color;
-            ctx.fillRect(ai.x, ai.y, ai.width, ai.height);
+        function drawLevel() {
+            const offsetX = -player.x + 100;
+            currentLevel.forEach((row, rowIndex) => {
+                for (let i = 0; i < row.length; i++) {
+                    const char = row[i];
+                    const tileX = i * TILE_SIZE + offsetX;
+                    const tileY = rowIndex * TILE_SIZE;
 
-            // Draw ball
-            ctx.fillStyle = ball.color;
+                    if (char === '#') {
+                        ctx.fillStyle = '#ccc';
+                        ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+                    } else if (char === '^') {
+                        ctx.fillStyle = 'red';
+                        drawSpike(tileX, tileY + TILE_SIZE, TILE_SIZE);
+                    }
+                }
+            });
+        }
+
+        function drawSpike(x, y, size) {
             ctx.beginPath();
-            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + size / 2, y - size);
+            ctx.lineTo(x + size, y);
+            ctx.closePath();
             ctx.fill();
         }
 
-        function gameLoop() {
-            handleInput();
-            update();
-            draw();
-            requestAnimationFrame(gameLoop);
+        function checkSpikeCollision() {
+            const playerLeft = player.x;
+            const playerRight = player.x + player.width;
+            const playerTop = player.y;
+            const playerBottom = player.y + player.height;
+
+            const offsetX = -player.x + 100;
+
+            for (let rowIndex = 0; rowIndex < currentLevel.length; rowIndex++) {
+                const row = currentLevel[rowIndex];
+                for (let i = 0; i < row.length; i++) {
+                    if (row[i] === '^') {
+                        const spikeX = i * TILE_SIZE + offsetX;
+                        const spikeY = rowIndex * TILE_SIZE;
+                        const spikeTop = spikeY + TILE_SIZE - TILE_SIZE;
+                        const spikeBottom = spikeY + TILE_SIZE;
+                        const spikeLeft = spikeX;
+                        const spikeRight = spikeX + TILE_SIZE;
+
+                        // Basic AABB collision with spike bounding box
+                        if (playerRight > spikeLeft && playerLeft < spikeRight && playerBottom > spikeTop && playerTop < spikeBottom) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
         }
 
-        // Start the game
+        function checkWinCondition() {
+            const endTileX = currentLevel[currentLevel.length - 1].indexOf('E') * TILE_SIZE;
+            const playerScreenX = player.x;
+            const endScreenX = endTileX - (player.x - 100);
+            return playerScreenX > endScreenX;
+        }
+
+        // Initialize game
+        createLevelSelectButtons();
+        loadLevel(0);
         gameLoop();
     </script>
 </body>
