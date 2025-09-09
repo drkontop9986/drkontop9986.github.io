@@ -9,7 +9,6 @@
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #1a202c; /* Tailwind's gray-900 */
             color: white;
             display: flex;
             justify-content: center;
@@ -18,11 +17,12 @@
             margin: 0;
             padding: 1rem;
             box-sizing: border-box;
+            background-color: #1a202c; /* Tailwind's gray-900 */
         }
         canvas {
             border-radius: 1rem;
             box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-            background-color: #2d3748; /* Tailwind's gray-800 */
+            background: linear-gradient(to bottom, #87CEEB, #F0F8FF); /* A sky-like gradient */
         }
     </style>
 </head>
@@ -61,6 +61,7 @@
             const GRAVITY = 0.5;
             const PLAYER_JUMP_FORCE = -12;
             const PLAYER_SPEED = 5;
+            const MONSTER_SPEED = 1.5;
 
             // --- Game State Functions ---
             function showMessage(message, buttonText = 'Restart') {
@@ -172,6 +173,20 @@
                 }
             }
 
+            class Monster extends Block {
+                constructor(x, y, width, height, type = 'monster') {
+                    super(x, y, width, height, '#FFD700', type); // Gold color
+                }
+                update(playerX) {
+                    if (playerX < this.x) {
+                        this.x -= MONSTER_SPEED;
+                    } else if (playerX > this.x) {
+                        this.x += MONSTER_SPEED;
+                    }
+                }
+            }
+
+
             /**
              * Manages a collection of blocks and loads level data.
              */
@@ -198,21 +213,22 @@
 
                 levels.push(new Level([
                     new Block(0, canvas.height - 20, canvas.width, 20, '#5A67D8'),
-                    new Spike(200, canvas.height - 20, 100, 20),
-                    new Block(400, 350, 100, 20, '#D69E2E'),
-                    new Block(550, 250, 100, 20, '#38B2AC'),
-                    new Block(700, 150, 100, 20, '#F56565'),
+                    new Spike(200, canvas.height - 40, 100, 20),
+                    new Block(250, 350, 100, 20, '#D69E2E'),
+                    new Block(400, 250, 100, 20, '#38B2AC'),
+                    new Block(550, 150, 100, 20, '#F56565'),
                     new Block(750, 100, 50, 20, '#A0AEC0', 'goal') // End block
                 ]));
 
                 levels.push(new Level([
                     new Block(0, canvas.height - 20, canvas.width, 20, '#5A67D8'),
                     new Block(100, 400, 80, 20, '#ED8936'),
+                    new Spike(100, 380, 80, 20),
                     new Block(300, 350, 80, 20, '#48BB78'),
                     new Spike(400, 300, 50, 20),
                     new Block(500, 300, 80, 20, '#4299E1'),
                     new Block(700, 250, 80, 20, '#805AD5'),
-                    new Spike(750, 200, 50, 20),
+                    new Spike(700, 230, 80, 20),
                     new Block(750, 150, 50, 20, '#A0AEC0', 'goal') // End block
                 ]));
                 
@@ -222,8 +238,10 @@
                     new Block(150, 450, 100, 20, '#D69E2E'),
                     new Spike(300, 400, 50, 20),
                     new Block(450, 350, 100, 20, '#38B2AC'),
+                    new Monster(600, 300, 30, 30),
                     new Spike(600, 300, 50, 20),
                     new Block(750, 250, 50, 20, '#F56565'),
+                    new Spike(750, 230, 50, 20),
                     new Block(750, 150, 50, 20, '#A0AEC0', 'goal') // End block
                 ]));
 
@@ -231,9 +249,12 @@
                     new Block(0, canvas.height - 20, canvas.width, 20, '#5A67D8'),
                     new Spike(100, 400, 100, 20),
                     new Block(250, 350, 80, 20, '#ED8936'),
+                    new Spike(250, 330, 80, 20),
                     new Block(400, 300, 80, 20, '#48BB78'),
-                    new Block(550, 250, 80, 20, '#4299E1'),
+                    new Monster(500, 250, 30, 30),
+                    new Spike(550, 250, 80, 20),
                     new Block(700, 200, 80, 20, '#805AD5'),
+                    new Spike(700, 180, 80, 20),
                     new Block(750, 150, 50, 20, '#A0AEC0', 'goal') // End block
                 ]));
             }
@@ -258,7 +279,7 @@
 
                 levels[currentLevelIndex].blocks.forEach(block => {
                     if (checkCollision(player, block)) {
-                        if (block.type === 'spike') {
+                        if (block.type === 'spike' || block.type === 'monster') {
                             gameState = 'gameOver';
                             showMessage('Game Over. Try Again!');
                         } else if (block.type === 'goal') {
@@ -306,6 +327,13 @@
                     
                     // Update player
                     player.update();
+                    
+                    // Update monsters
+                    levels[currentLevelIndex].blocks.forEach(block => {
+                        if (block.type === 'monster') {
+                            block.update(player.x);
+                        }
+                    });
 
                     // Handle collisions
                     handleCollisions();
