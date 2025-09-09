@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Web Platformer</title>
+    <title>Cube Jump</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
@@ -22,13 +22,13 @@
         canvas {
             border-radius: 1rem;
             box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-            background: linear-gradient(to bottom, #87CEEB, #F0F8FF); /* A sky-like gradient */
+            background-color: #f0f8ff; /* A default light color before the rainbow starts */
         }
     </style>
 </head>
 <body class="bg-gray-900 flex flex-col items-center justify-center p-4">
     <div id="game-container" class="bg-gray-800 p-8 rounded-2xl shadow-xl flex flex-col items-center max-w-4xl w-full">
-        <h1 class="text-4xl sm:text-5xl font-bold mb-4 text-center">Web Platformer</h1>
+        <h1 class="text-4xl sm:text-5xl font-bold mb-4 text-center">Cube Jump</h1>
         <p class="text-gray-400 mb-6 text-center">Use the arrow keys or WASD to move and jump.</p>
         <div id="game-ui" class="flex flex-col items-center w-full">
             <div id="level-display" class="text-2xl font-bold mb-4">Level 1</div>
@@ -60,8 +60,13 @@
             // Constants for game physics
             const GRAVITY = 0.5;
             const PLAYER_JUMP_FORCE = -12;
-            const PLAYER_SPEED = 5;
+            const PLAYER_SPEED = 4;
             const MONSTER_SPEED = 1.5;
+
+            // Variables for rainbow background
+            let hue = 0;
+            let lastColorChangeTime = 0;
+            const colorChangeInterval = 1670; // 1.67 seconds in milliseconds
 
             // --- Game State Functions ---
             function showMessage(message, buttonText = 'Restart') {
@@ -102,12 +107,8 @@
                 }
             }
 
-            // --- Classes (Replicating C++ structure) ---
+            // --- Classes ---
 
-            /**
-             * Represents the Player.
-             * Handles position, velocity, movement, and drawing.
-             */
             class Player {
                 constructor(x, y, width, height) {
                     this.x = x;
@@ -117,6 +118,7 @@
                     this.vx = 0;
                     this.vy = 0;
                     this.isGrounded = false;
+                    this.animationFrame = 0;
                 }
 
                 update() {
@@ -130,15 +132,47 @@
                 }
 
                 draw() {
-                    ctx.fillStyle = '#4299e1'; // Tailwind's blue-500
-                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                    ctx.save();
+                    ctx.translate(this.x + this.width / 2, this.y + this.height / 2);
+                    
+                    ctx.strokeStyle = '#000000';
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = 'round';
+                    
+                    // Head
+                    ctx.beginPath();
+                    ctx.arc(0, -10, 5, 0, Math.PI * 2, true);
+                    ctx.stroke();
+
+                    // Body
+                    ctx.beginPath();
+                    ctx.moveTo(0, -5);
+                    ctx.lineTo(0, 5);
+                    ctx.stroke();
+                    
+                    // Legs (simple walking animation)
+                    const walkCycle = Math.sin(this.animationFrame * 0.2) * 5;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 5);
+                    ctx.lineTo(-walkCycle, 15);
+                    ctx.moveTo(0, 5);
+                    ctx.lineTo(walkCycle, 15);
+                    ctx.stroke();
+
+                    // Arms (simple walking animation)
+                    const armCycle = Math.sin(this.animationFrame * 0.2 + Math.PI) * 5;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(armCycle, -5);
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(-armCycle, -5);
+                    ctx.stroke();
+                    
+                    ctx.restore();
+                    this.animationFrame++;
                 }
             }
 
-            /**
-             * Represents a solid Block.
-             * Used for platform and level design.
-             */
             class Block {
                 constructor(x, y, width, height, color, type = 'solid') {
                     this.x = x;
@@ -186,10 +220,6 @@
                 }
             }
 
-
-            /**
-             * Manages a collection of blocks and loads level data.
-             */
             class Level {
                 constructor(blocks) {
                     this.blocks = blocks;
@@ -201,7 +231,6 @@
             }
 
             // --- Level Data ---
-            // A simple data structure to define our levels.
             function createLevels() {
                 levels.push(new Level([
                     new Block(0, canvas.height - 20, canvas.width, 20, '#5A67D8'), // Ground
@@ -313,8 +342,13 @@
 
             function gameLoop(timestamp) {
                 if (gameState === 'playing') {
-                    const deltaTime = timestamp - lastTime;
-                    lastTime = timestamp;
+                    const deltaTime = timestamp - lastColorChangeTime;
+                    if (deltaTime > colorChangeInterval) {
+                        hue = (hue + 1) % 360; // Loop through hue values
+                        lastColorChangeTime = timestamp;
+                    }
+                    ctx.fillStyle = `hsl(${hue}, 80%, 60%)`;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height); // Draw the rainbow background
 
                     // Handle input
                     player.vx = 0;
@@ -345,7 +379,6 @@
                     }
 
                     // Render
-                    ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear the canvas
                     levels[currentLevelIndex].draw();
                     player.draw();
                 }
