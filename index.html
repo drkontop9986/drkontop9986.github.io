@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Geometry Dash-like Game</title>
+    <title>HTML Geometry Dash</title>
     <style>
         body {
             display: flex;
@@ -17,9 +17,16 @@
             height: 100vh;
         }
 
-        #gameCanvas {
-            background-color: #000;
+        #gameContainer {
+            position: relative;
+            width: 800px; /* Display width */
+            height: 400px; /* Display height */
             border: 2px solid #ccc;
+        }
+
+        #gameCanvas {
+            width: 100%;
+            height: 100%;
         }
 
         #ui-container {
@@ -44,6 +51,9 @@
             gap: 5px;
             width: 800px;
             margin-top: 10px;
+            max-height: 150px;
+            overflow-y: auto;
+            padding: 5px;
         }
 
         .level-button {
@@ -64,7 +74,9 @@
 </head>
 <body>
     <h1>HTML Geometry Dash</h1>
-    <canvas id="gameCanvas" width="800" height="400"></canvas>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="1600" height="800"></canvas>
+    </div>
     <div id="ui-container">
         <div class="ui-panel">Speedrun Timer: <span id="timer-display">00:00.000</span></div>
         <div class="ui-panel">Current Level: <span id="level-display">1</span></div>
@@ -78,6 +90,12 @@
         const timerDisplay = document.getElementById('timer-display');
         const levelSelectContainer = document.getElementById('level-select-container');
 
+        // High-DPI Scaling for smooth drawing
+        const scaleFactor = 2;
+        canvas.width = 800 * scaleFactor;
+        canvas.height = 400 * scaleFactor;
+        ctx.scale(scaleFactor, scaleFactor);
+
         // Game constants
         const GRAVITY = 0.5;
         const JUMP_STRENGTH = -10;
@@ -88,7 +106,7 @@
         // Player object
         let player = {
             x: 50,
-            y: canvas.height - TILE_SIZE - PLAYER_SIZE,
+            y: canvas.height / scaleFactor - TILE_SIZE - PLAYER_SIZE,
             width: PLAYER_SIZE,
             height: PLAYER_SIZE,
             yVelocity: 0,
@@ -112,13 +130,11 @@
         function handleKeyInput(key) {
             if (isGameOver) return;
 
-            // ArrowUp to jump
             if (key === 'ArrowUp' && !player.isJumping) {
                 player.yVelocity = JUMP_STRENGTH;
                 player.isJumping = true;
             }
 
-            // 'P' key to pause/resume timer
             if (key === 'p') {
                 if (isTimerRunning) {
                     stopTimer();
@@ -128,55 +144,78 @@
             }
         }
 
-        // Level data: 50 levels of increasing difficulty
-        // This is where you would define your level layouts
         const levels = [];
 
-        // Example level data (you can add 49 more levels)
+        // Manually defined levels for increasing difficulty
         levels.push([
-            '................',
-            '................',
-            '................',
-            '............###.',
-            '.......###.##...',
-            '....##.##.##....',
-            'S...####....E..#',
+            '...........................',
+            '...........................',
+            '...........................',
+            '...........................',
+            '....##.....................',
+            'S...####..............###..',
         ]);
-        // Level 2, with more spikes
         levels.push([
-            '................',
-            '................',
-            '................',
-            '..^.^^...^....^^',
-            '..#..#...#....##',
-            'S.......##.....E',
+            '................................',
+            '................................',
+            '..^.^....................^.^....',
+            '..###....##....#....#....###....',
+            '......##....##....##............',
+            'S..####......................E..',
         ]);
-        // Add 48 more progressively harder levels...
-        for (let i = 3; i <= 50; i++) {
+        levels.push([
+            '....................................',
+            '....................................',
+            '..................^.^...^...........',
+            '....^^.....##.....###...##......#...',
+            '....##..##...##.......##............',
+            'S..##..##.......##............##...E',
+        ]);
+
+        // Generate the rest procedurally
+        for (let i = 4; i <= 50; i++) {
             levels.push(generateProceduralLevel(i));
         }
 
-        // Generate levels dynamically for progressive difficulty
         function generateProceduralLevel(levelNum) {
             const level = [];
-            const levelLength = 16 + (levelNum * 2); // Levels get longer
-            const spikeDensity = 0.05 + (levelNum / 50) * 0.1; // More spikes as levels increase
+            const levelLength = 25 + (levelNum * 1);
+            const spikeChance = 0.1 + (levelNum / 50) * 0.1;
+            const platformChance = 0.3 + (levelNum / 50) * 0.2;
 
-            for (let y = 0; y < 7; y++) {
-                level[y] = '';
+            const rows = 6;
+            for (let y = 0; y < rows; y++) {
+                level[y] = [];
                 for (let x = 0; x < levelLength; x++) {
-                    if (y === 6) { // Bottom row
-                        level[y] += '#';
-                    } else if (Math.random() < spikeDensity) {
-                        level[y] += '^';
-                    } else {
-                        level[y] += '.';
-                    }
+                    level[y][x] = '.';
                 }
             }
-            // Add start (S) and end (E) points
-            level[6] = 'S' + level[6].substring(1, level[6].length - 1) + 'E';
-            return level;
+
+            // Generate ground and spikes
+            for (let x = 0; x < levelLength; x++) {
+                level[rows - 1][x] = '#'; // Solid ground
+                if (Math.random() < spikeChance) {
+                    level[rows - 2][x] = '^';
+                }
+            }
+
+            // Add platforms
+            for (let x = 10; x < levelLength - 5; x++) {
+                if (Math.random() < platformChance) {
+                    const y = Math.floor(Math.random() * (rows - 3)) + 1;
+                    const platformLength = Math.floor(Math.random() * 3) + 2;
+                    for (let i = 0; i < platformLength && x + i < levelLength - 5; i++) {
+                        level[y][x + i] = '#';
+                    }
+                    x += platformLength + 1;
+                }
+            }
+
+            // Ensure start and end
+            level[rows - 1][0] = 'S';
+            level[rows - 1][levelLength - 1] = 'E';
+
+            return level.map(row => row.join(''));
         }
 
         let currentLevelIndex = 0;
@@ -185,14 +224,15 @@
         function loadLevel(levelIndex) {
             currentLevelIndex = levelIndex;
             currentLevel = levels[currentLevelIndex];
-            player.x = 50;
-            player.y = canvas.height - TILE_SIZE - PLAYER_SIZE;
+            // Reset player position based on the start tile
+            const startTileX = currentLevel[currentLevel.length - 1].indexOf('S');
+            player.x = startTileX * TILE_SIZE + (TILE_SIZE - player.width) / 2;
+            player.y = canvas.height / scaleFactor - TILE_SIZE - player.height;
             isGameOver = false;
             levelDisplay.textContent = currentLevelIndex + 1;
             resetTimer();
         }
 
-        // Create level selection buttons
         function createLevelSelectButtons() {
             levelSelectContainer.innerHTML = '';
             levels.forEach((_, index) => {
@@ -204,7 +244,6 @@
             });
         }
 
-        // Speedrun timer functions
         function startTimer() {
             if (!isTimerRunning) {
                 startTime = Date.now();
@@ -235,7 +274,6 @@
             }
         }
 
-        // Game loop
         function gameLoop() {
             update();
             draw();
@@ -245,12 +283,13 @@
         function update() {
             if (isGameOver) return;
 
-            // Player physics
             player.yVelocity += GRAVITY;
             player.y += player.yVelocity;
 
-            // Collision with spikes
-            if (checkSpikeCollision()) {
+            player.x += PLAYER_SPEED;
+
+            const collisionData = checkCollision();
+            if (collisionData.spike) {
                 isGameOver = true;
                 stopTimer();
                 setTimeout(() => {
@@ -258,20 +297,13 @@
                     loadLevel(currentLevelIndex);
                 }, 100);
                 return;
-            }
-
-            // Move player automatically to the right
-            player.x += PLAYER_SPEED;
-
-            // Collision with ground
-            const groundY = canvas.height - TILE_SIZE - player.height;
-            if (player.y >= groundY) {
-                player.y = groundY;
+            } else if (collisionData.platform) {
+                // Land on the platform, fixing the "under the map" issue
                 player.yVelocity = 0;
                 player.isJumping = false;
+                player.y = collisionData.platform.y - player.height;
             }
 
-            // Check win condition
             if (checkWinCondition()) {
                 isGameOver = true;
                 stopTimer();
@@ -288,13 +320,16 @@
         }
 
         function draw() {
-            // Clear canvas
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Draw level elements
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#000033');
+            gradient.addColorStop(1, '#000000');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
             drawLevel();
 
-            // Draw player
             ctx.fillStyle = 'cyan';
             ctx.fillRect(player.x, player.y, player.width, player.height);
         }
@@ -307,7 +342,7 @@
                     const tileX = i * TILE_SIZE + offsetX;
                     const tileY = rowIndex * TILE_SIZE;
 
-                    if (char === '#') {
+                    if (char === '#' || char === 'S' || char === 'E') {
                         ctx.fillStyle = '#ccc';
                         ctx.fillRect(tileX, tileY, TILE_SIZE, TILE_SIZE);
                     } else if (char === '^') {
@@ -327,7 +362,9 @@
             ctx.fill();
         }
 
-        function checkSpikeCollision() {
+        function checkCollision() {
+            const collisionData = { spike: false, platform: null };
+
             const playerLeft = player.x;
             const playerRight = player.x + player.width;
             const playerTop = player.y;
@@ -338,32 +375,39 @@
             for (let rowIndex = 0; rowIndex < currentLevel.length; rowIndex++) {
                 const row = currentLevel[rowIndex];
                 for (let i = 0; i < row.length; i++) {
-                    if (row[i] === '^') {
-                        const spikeX = i * TILE_SIZE + offsetX;
-                        const spikeY = rowIndex * TILE_SIZE;
-                        const spikeTop = spikeY + TILE_SIZE - TILE_SIZE;
-                        const spikeBottom = spikeY + TILE_SIZE;
-                        const spikeLeft = spikeX;
-                        const spikeRight = spikeX + TILE_SIZE;
+                    const char = row[i];
+                    const tileX = i * TILE_SIZE + offsetX;
+                    const tileY = rowIndex * TILE_SIZE;
 
-                        // Basic AABB collision with spike bounding box
-                        if (playerRight > spikeLeft && playerLeft < spikeRight && playerBottom > spikeTop && playerTop < spikeBottom) {
-                            return true;
+                    if (char === '^' || char === '#' || char === 'S' || char === 'E') {
+                        const tileLeft = tileX;
+                        const tileRight = tileX + TILE_SIZE;
+                        const tileTop = tileY;
+                        const tileBottom = tileY + TILE_SIZE;
+
+                        // Check for collision using AABB (Axis-Aligned Bounding Box)
+                        if (playerRight > tileLeft && playerLeft < tileRight && playerBottom > tileTop && playerTop < tileBottom) {
+                            if (char === '^') {
+                                collisionData.spike = true;
+                            } else {
+                                collisionData.platform = { x: tileX, y: tileY };
+                            }
                         }
                     }
                 }
             }
-            return false;
+            return collisionData;
         }
 
         function checkWinCondition() {
-            const endTileX = currentLevel[currentLevel.length - 1].indexOf('E') * TILE_SIZE;
-            const playerScreenX = player.x;
-            const endScreenX = endTileX - (player.x - 100);
-            return playerScreenX > endScreenX;
+            const endTileCol = currentLevel[currentLevel.length - 1].indexOf('E');
+            if (endTileCol === -1) return false;
+
+            const endTileX = endTileCol * TILE_SIZE;
+            const playerRelativeX = player.x - (player.x - 100);
+            return playerRelativeX > endTileX;
         }
 
-        // Initialize game
         createLevelSelectButtons();
         loadLevel(0);
         gameLoop();
