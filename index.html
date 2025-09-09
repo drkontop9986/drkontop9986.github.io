@@ -3,647 +3,213 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cube Jump</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>HTML Canvas Basketball</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
-        
         body {
-            font-family: 'Inter', sans-serif;
-            color: white;
             display: flex;
-            justify-content: center;
+            flex-direction: column;
             align-items: center;
-            min-height: 100vh;
+            justify-content: center;
+            background-color: #333; /* Dark background */
+            color: white;
+            font-family: sans-serif;
             margin: 0;
-            padding: 1rem;
-            box-sizing: border-box;
-            background: linear-gradient(180deg, #87CEEB 0%, #B0E0E6 100%);
-            transition: background 60s linear;
-            position: relative;
-            overflow: hidden; 
-        }
-
-        .day {
-            background: linear-gradient(180deg, #87CEEB 0%, #B0E0E6 100%);
-        }
-        .sunset {
-            background: linear-gradient(180deg, #FF7F50 0%, #FFD700 100%);
-        }
-        .night {
-            background: linear-gradient(180deg, #0A192F 0%, #171A40 100%);
-        }
-        .sunrise {
-            background: linear-gradient(180deg, #FFD700 0%, #FF7F50 100%);
-        }
-
-        .cloud {
-            position: absolute;
-            background: white;
-            border-radius: 50%;
-            box-shadow: 10px 10px 5px rgba(0, 0, 0, 0.1);
-            animation: moveClouds linear infinite;
-        }
-
-        .cloud::before,
-        .cloud::after {
-            content: '';
-            position: absolute;
-            background: inherit;
-            border-radius: inherit;
-        }
-        .cloud-small {
-            width: 80px;
-            height: 40px;
-            top: 20%;
-            animation-duration: 40s;
-        }
-        .cloud-small::before {
-            width: 50px;
-            height: 50px;
-            top: -20px;
-            left: 20px;
-        }
-        .cloud-small::after {
-            width: 60px;
-            height: 60px;
-            top: -10px;
-            left: -10px;
-        }
-
-        .cloud-medium {
-            width: 120px;
-            height: 60px;
-            top: 40%;
-            animation-duration: 50s;
-        }
-        .cloud-medium::before {
-            width: 70px;
-            height: 70px;
-            top: -30px;
-            left: 30px;
-        }
-        .cloud-medium::after {
-            width: 90px;
-            height: 90px;
-            top: -15px;
-            left: -20px;
-        }
-
-        @keyframes moveClouds {
-            0% { transform: translateX(-100vw); }
-            100% { transform: translateX(200vw); }
-        }
-
-        #game-container {
-            width: 100%;
-            max-width: 900px;
+            height: 100vh;
         }
 
         canvas {
-            border-radius: 1rem;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-            background-color: #f0f8ff;
-            width: 100%;
-            height: auto;
-        }
-        
-        .power-meter-container {
-            width: 200px;
-            height: 20px;
-            background-color: #333;
-            border-radius: 10px;
-            overflow: hidden;
-            border: 2px solid white;
-        }
-
-        .power-meter {
-            height: 100%;
-            width: 0;
-            background: linear-gradient(to right, red, yellow, green);
-            transition: background 0.2s ease-in-out;
+            background-color: #61b8ff; /* A sky blue color for the background */
+            border: 2px solid #fff;
         }
     </style>
 </head>
-<body class="flex flex-col items-center justify-center p-4">
-    <div class="cloud cloud-small" style="left: 10vw; animation-duration: 50s;"></div>
-    <div class="cloud cloud-medium" style="left: 50vw; animation-duration: 60s; top: 30%;"></div>
-    <div class="cloud cloud-small" style="left: 80vw; animation-duration: 45s; top: 15%;"></div>
-
-    <div id="game-container" class="bg-gray-800 p-8 rounded-2xl shadow-xl flex flex-col items-center w-full relative z-10">
-        <h1 class="text-4xl sm:text-5xl font-bold mb-4 text-center">Cube Jump</h1>
-        <p class="text-gray-400 mb-6 text-center">Use the arrow keys or WASD to move and jump.</p>
-        <div id="game-ui" class="flex flex-col items-center w-full">
-            <div id="level-display" class="text-2xl font-bold mb-4">Level 1</div>
-            <div id="stats-display" class="flex justify-between w-full px-4 mb-4 hidden">
-                <div class="text-xl font-bold">Score: <span id="score-display">0</span></div>
-                <div class="text-xl font-bold">Time: <span id="timer-display">60</span>s</div>
-            </div>
-            <div id="basketball-ui" class="mt-6 hidden flex-col items-center space-y-4">
-                <h2 class="text-xl font-bold">Power Meter</h2>
-                <div class="power-meter-container">
-                    <div id="powerMeter" class="power-meter"></div>
-                </div>
-            </div>
-            <canvas id="gameCanvas" width="900" height="550"></canvas>
-            <div id="message-box" class="mt-6 text-center text-lg sm:text-xl font-bold p-4 bg-gray-700 rounded-lg shadow-inner hidden"></div>
-            <div id="game-controls" class="mt-6 flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4 items-center w-full justify-center">
-                <button id="startButton" class="px-8 py-4 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-full shadow-lg transition-transform transform hover:scale-105 active:scale-95">
-                    Start Game
-                </button>
-                <button id="basketballButton" class="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-full shadow-lg transition-transform transform hover:scale-105 active:scale-95">
-                    Basketball Mode
-                </button>
-            </div>
-        </div>
-    </div>
-    
+<body>
+    <h1>HTML Canvas Basketball</h1>
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
     <script>
-        (function() {
-            const canvas = document.getElementById('gameCanvas');
-            const ctx = canvas.getContext('2d');
-            const messageBox = document.getElementById('message-box');
-            const startButton = document.getElementById('startButton');
-            const levelDisplay = document.getElementById('level-display');
-            const basketballButton = document.getElementById('basketballButton');
-            const basketballUI = document.getElementById('basketball-ui');
-            const powerMeterEl = document.getElementById('powerMeter');
-            const statsDisplay = document.getElementById('stats-display');
-            const scoreDisplay = document.getElementById('score-display');
-            const timerDisplay = document.getElementById('timer-display');
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
 
-            let gameState = 'menu';
-            let gameMode = 'cubeJump'; 
-            let player;
-            let currentLevel;
-            let currentLevelIndex = 0;
-            let keys = {};
-            let lastTime = 0;
-            let timeOfDay = 0;
+        const player = {
+            x: 100,
+            y: 350,
+            width: 40,
+            height: 50,
+            color: 'blue',
+            speed: 5,
+            isJumping: false,
+            yVelocity: 0,
+            isDunking: false,
+        };
 
-            let ball;
-            let hoop;
-            let isShooting = false;
-            let power = 0;
-            let powerDirection = 1;
-            let score = 0;
-            let timer = 60;
-            let gameInterval;
-            let shotResultText = '';
+        const ai = {
+            x: 650,
+            y: 350,
+            width: 40,
+            height: 50,
+            color: 'red',
+            speed: 3,
+        };
 
-            const GRAVITY = 0.5;
-            const PLAYER_JUMP_FORCE = -16;
-            const PLAYER_SPEED = 6;
-            const MONSTER_SPEED = 2;
+        const hoop = {
+            x: 700,
+            y: 150,
+            width: 50,
+            height: 100,
+            color: 'gray',
+            backboardHeight: 80,
+            netHeight: 20,
+            netColor: 'white',
+        };
 
-            function showMessage(message, buttonText = 'Restart') {
-                messageBox.innerHTML = message;
-                messageBox.classList.remove('hidden');
-                startButton.textContent = buttonText;
-                startButton.classList.remove('hidden');
-                basketballButton.classList.add('hidden');
-                basketballUI.classList.add('hidden');
-                statsDisplay.classList.add('hidden');
-                clearInterval(gameInterval); 
-            }
+        const ball = {
+            x: player.x + player.width,
+            y: player.y,
+            radius: 10,
+            color: 'orange',
+            isShot: false,
+            xVelocity: 0,
+            yVelocity: 0,
+        };
 
-            function startGame() {
-                gameState = 'playing';
-                currentLevelIndex = 0;
-                player = new Player(100, 300, 30, 30);
-                currentLevel = generateLevel(currentLevelIndex);
-                messageBox.classList.add('hidden');
-                startButton.classList.add('hidden');
-                basketballButton.classList.remove('hidden');
-                levelDisplay.textContent = `Level: ${currentLevelIndex + 1}`;
-                gameLoop(0); 
-            }
-            
-            function startBasketballMode() {
-                gameMode = 'basketball';
-                gameState = 'playing';
-                score = 0;
-                timer = 60;
-                scoreDisplay.textContent = score;
-                timerDisplay.textContent = timer;
-                ball = new Ball(100, canvas.height - 100, 15);
-                hoop = new Hoop(canvas.width - 150, canvas.height - 200, 100);
-                hoop.scored = false;
-                messageBox.classList.add('hidden');
-                startButton.classList.add('hidden');
-                basketballUI.classList.remove('hidden');
-                levelDisplay.textContent = `Basketball Mode`;
-                statsDisplay.classList.remove('hidden');
-                gameLoop(0);
-                gameInterval = setInterval(() => {
-                    timer--;
-                    timerDisplay.textContent = timer;
-                    if (timer <= 0) {
-                        gameState = 'gameOver';
-                        showMessage(`Time's up! Your final score is: ${score}`);
-                    }
-                }, 1000);
-            }
+        // Physics constants
+        const gravity = 0.5;
+        const jumpPower = -15;
 
-            function nextLevel() {
-                currentLevelIndex++;
-                player.x = 100;
-                player.y = 300;
-                currentLevel = generateLevel(currentLevelIndex);
-                levelDisplay.textContent = `Level: ${currentLevelIndex + 1}`;
-            }
+        // Input handling
+        const keys = {};
+        document.addEventListener('keydown', (e) => keys[e.key] = true);
+        document.addEventListener('keyup', (e) => keys[e.key] = false);
 
-            class Player {
-                constructor(x, y, width, height) {
-                    this.x = x;
-                    this.y = y;
-                    this.width = width;
-                    this.height = height;
-                    this.vx = 0;
-                    this.vy = 0;
-                    this.isGrounded = false;
-                    this.animationFrame = 0;
-                }
+        // Double spacebar detection
+        let lastSpacePressTime = 0;
+        const doublePressDelay = 300; // milliseconds
 
-                update() {
-                    this.vy += GRAVITY;
-                    this.x += this.vx;
-                    this.y += this.vy;
+        function handleInput() {
+            // Left/Right Movement
+            if (keys['a']) player.x -= player.speed;
+            if (keys['d']) player.x += player.speed;
 
-                    if (this.x < 0) this.x = 0;
-                    if (this.x + this.width > canvas.width) this.x = canvas.width - this.width;
-                }
+            // Boundary check
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
 
-                draw() {
-                    ctx.save();
-                    ctx.translate(this.x + this.width / 2, this.y + this.height / 2);
-                    
-                    ctx.strokeStyle = '#000000';
-                    ctx.lineWidth = 2;
-                    ctx.lineCap = 'round';
-                    
-                    ctx.beginPath();
-                    ctx.arc(0, -10, 5, 0, Math.PI * 2, true);
-                    ctx.stroke();
-
-                    ctx.beginPath();
-                    ctx.moveTo(0, -5);
-                    ctx.lineTo(0, 5);
-                    ctx.stroke();
-                    
-                    const walkCycle = Math.sin(this.animationFrame * 0.2) * 5;
-                    ctx.beginPath();
-                    ctx.moveTo(0, 5);
-                    ctx.lineTo(-walkCycle, 15);
-                    ctx.moveTo(0, 5);
-                    ctx.lineTo(walkCycle, 15);
-                    ctx.stroke();
-
-                    const armCycle = Math.sin(this.animationFrame * 0.2 + Math.PI) * 5;
-                    ctx.beginPath();
-                    ctx.moveTo(0, 0);
-                    ctx.lineTo(armCycle, -5);
-                    ctx.moveTo(0, 0);
-                    ctx.lineTo(-armCycle, -5);
-                    ctx.stroke();
-                    
-                    ctx.restore();
-                    this.animationFrame++;
-                }
-            }
-
-            class Block {
-                constructor(x, y, width, height, color, type = 'solid') {
-                    this.x = x;
-                    this.y = y;
-                    this.width = width;
-                    this.height = height;
-                    this.color = color;
-                    this.type = type;
-                }
-                draw() {
-                    ctx.fillStyle = this.color;
-                    ctx.fillRect(this.x, this.y, this.width, this.height);
-                }
-            }
-            
-            class Spike extends Block {
-                constructor(x, y, width, height) {
-                    super(x, y, width, height, '#F05252', 'spike');
-                }
-                draw() {
-                    ctx.fillStyle = this.color;
-                    ctx.beginPath();
-                    for (let i = 0; i < this.width / 15; i++) {
-                        ctx.moveTo(this.x + (i * 15), this.y + this.height);
-                        ctx.lineTo(this.x + (i * 15) + 7.5, this.y);
-                        ctx.lineTo(this.x + (i * 15) + 15, this.y + this.height);
-                    }
-                    ctx.fill();
-                    ctx.closePath();
-                }
-            }
-
-            class Monster extends Block {
-                constructor(x, y, width, height, type = 'monster') {
-                    super(x, y, width, height, '#FFD700', type);
-                }
-                update(playerX) {
-                    if (playerX < this.x) {
-                        this.x -= MONSTER_SPEED;
-                    } else if (playerX > this.x) {
-                        this.x += MONSTER_SPEED;
+            // Single space for jump/shot
+            if (keys[' '] && !player.isJumping) {
+                const currentTime = Date.now();
+                // Check for double press
+                if (currentTime - lastSpacePressTime < doublePressDelay && isNearHoop()) {
+                    // Double press for Dunk
+                    player.isDunking = true;
+                    ball.isShot = false; // Reset shot
+                } else {
+                    // Single press for jump/shot
+                    player.isJumping = true;
+                    player.yVelocity = jumpPower;
+                    // The ball is shot when the spacebar is pressed
+                    if (!ball.isShot) {
+                        ball.isShot = true;
+                        ball.xVelocity = 10;
+                        ball.yVelocity = jumpPower * 0.8;
                     }
                 }
-                draw() {
-                    ctx.fillStyle = this.color;
-                    ctx.beginPath();
-                    ctx.arc(this.x + this.width / 2, this.y + this.height / 2, this.width / 2, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.fillStyle = 'black';
-                    ctx.beginPath();
-                    ctx.arc(this.x + this.width / 4, this.y + this.height / 3, this.width / 8, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.beginPath();
-                    ctx.arc(this.x + 3 * this.width / 4, this.y + this.height / 3, this.width / 8, 0, Math.PI * 2);
-                    ctx.fill();
+                lastSpacePressTime = currentTime;
+            }
+        }
+
+        function isNearHoop() {
+            const hoopCenter = hoop.x + hoop.width / 2;
+            const playerCenter = player.x + player.width / 2;
+            const distance = Math.abs(hoopCenter - playerCenter);
+            return distance < 100; // Customizable distance for dunking
+        }
+
+        function update() {
+            // Player physics
+            if (player.isJumping) {
+                player.y += player.yVelocity;
+                player.yVelocity += gravity;
+                // Check if player has landed
+                if (player.y >= 350) {
+                    player.y = 350;
+                    player.isJumping = false;
+                    player.yVelocity = 0;
                 }
             }
 
-            class Ball {
-                constructor(x, y, radius) {
-                    this.x = x;
-                    this.y = y;
-                    this.radius = radius;
-                    this.vx = 0;
-                    this.vy = 0;
-                }
-                update() {
-                    this.vy += GRAVITY;
-                    this.x += this.vx;
-                    this.y += this.vy;
-                }
-                draw() {
-                    ctx.fillStyle = '#FF8C00'; 
-                    ctx.beginPath();
-                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-                    ctx.fill();
-                }
+            // AI movement (simple chase logic)
+            if (ai.x < player.x) ai.x += ai.speed;
+            if (ai.x > player.x) ai.x -= ai.speed;
+
+            // Ball physics
+            if (ball.isShot) {
+                ball.x += ball.xVelocity;
+                ball.y += ball.yVelocity;
+                ball.yVelocity += gravity;
+            } else {
+                // Ball stays with player
+                ball.x = player.x + player.width / 2;
+                ball.y = player.y;
             }
 
-            class Hoop {
-                constructor(x, y, width) {
-                    this.x = x;
-                    this.y = y;
-                    this.width = width;
-                    this.height = 10;
-                    this.postHeight = 150;
-                    this.scored = false;
-                }
-                draw() {
-                    ctx.fillStyle = '#A0AEC0';
-                    ctx.fillRect(this.x + this.width, this.y - this.postHeight, 5, this.postHeight);
-                    ctx.fillStyle = '#FF4500';
-                    ctx.fillRect(this.x, this.y, this.width, this.height);
+            // Dunk animation
+            if (player.isDunking) {
+                // Move towards the hoop
+                if (player.x < hoop.x - 20) {
+                    player.x += player.speed + 2;
+                    player.yVelocity = 0; // Stop jumping
+                } else {
+                    // "Dunk" the ball
+                    ball.x = hoop.x + hoop.width / 2;
+                    ball.y = hoop.y + hoop.netHeight;
+                    ball.isShot = false;
+                    player.isDunking = false;
                 }
             }
+        }
 
-            class Level {
-                constructor(blocks) {
-                    this.blocks = blocks;
-                }
-                draw() {
-                    this.blocks.forEach(block => block.draw());
-                }
-            }
+        function draw() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            const generateLevel = (levelIndex) => {
-                const blocks = [];
-                const groundY = canvas.height - 20;
+            // Draw court
+            ctx.fillStyle = '#4CAF50'; /* Green court color */
+            ctx.fillRect(0, 390, canvas.width, 10); /* Floor */
 
-                blocks.push(new Block(0, groundY, canvas.width, 20, '#5A67D8'));
-                if (levelIndex >= 1) {
-                    const spikeCount = Math.min(5, levelIndex);
-                    for(let i = 0; i < spikeCount; i++){
-                        blocks.push(new Spike(200 + i * 100, groundY - 20, 50, 20));
-                    }
-                }
+            // Draw hoop
+            ctx.fillStyle = hoop.color;
+            ctx.fillRect(hoop.x, hoop.y, hoop.width, hoop.backboardHeight); /* Backboard */
+            ctx.strokeStyle = hoop.netColor;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(hoop.x + 10, hoop.y + hoop.backboardHeight);
+            ctx.lineTo(hoop.x + 40, hoop.y + hoop.backboardHeight);
+            ctx.stroke();
 
-                blocks.push(new Block(100, 400, 150, 20, '#D69E2E'));
-                blocks.push(new Block(300, 300, 150, 20, '#38B2AC'));
-                blocks.push(new Block(550, 200, 100, 20, '#F56565'));
+            // Draw player
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
 
-                if (levelIndex >= 2) {
-                    blocks.push(new Monster(400, 150, 30, 30));
-                }
+            // Draw AI
+            ctx.fillStyle = ai.color;
+            ctx.fillRect(ai.x, ai.y, ai.width, ai.height);
 
-                blocks.push(new Block(canvas.width - 100, 50, 50, 20, '#A0AEC0', 'goal'));
-                
-                return new Level(blocks);
-            };
+            // Draw ball
+            ctx.fillStyle = ball.color;
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
 
-            function checkCollision(obj1, obj2) {
-                return obj1.x < obj2.x + obj2.width &&
-                       obj1.x + obj1.width > obj2.x &&
-                       obj1.y < obj2.y + obj2.height &&
-                       obj1.y + obj1.height > obj2.y;
-            }
-            
-            function checkBallCollision(ball, hoop) {
-                const rimY = hoop.y;
-                const rimX = hoop.x;
-                const rimWidth = hoop.width;
-            
-                if (ball.x + ball.radius > rimX && ball.x - ball.radius < rimX + rimWidth) {
-                    if (ball.y + ball.radius > rimY && ball.y - ball.radius < rimY + hoop.height) {
-                        ball.vy *= -0.8;
-                        ball.vx *= 0.8;
-                        ball.y = rimY - ball.radius; 
-                    }
-                }
-            
-                if (ball.x > rimX && ball.x < rimX + rimWidth && 
-                    ball.y > rimY && ball.vy > 0) {
-                    if (!hoop.scored) {
-                        score += 10;
-                        scoreDisplay.textContent = score;
-                        hoop.scored = true;
-                        setTimeout(() => {
-                            ball.x = 100;
-                            ball.y = canvas.height - 100;
-                            ball.vx = 0;
-                            ball.vy = 0;
-                            hoop.scored = false;
-                        }, 500); 
-                    }
-                }
-            
-                if (ball.y + ball.radius > canvas.height - 20) {
-                    ball.vy *= -0.8;
-                    ball.vx *= 0.8;
-                    ball.y = canvas.height - 20 - ball.radius;
-                }
-            }
+        function gameLoop() {
+            handleInput();
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
 
-            function handleCollisions() {
-                player.isGrounded = false;
-                let goalCollision = false;
-
-                currentLevel.blocks.forEach(block => {
-                    if (checkCollision(player, block)) {
-                        if (block.type === 'spike' || block.type === 'monster') {
-                            gameState = 'gameOver';
-                            showMessage('Game Over. Try Again!');
-                        } else if (block.type === 'goal') {
-                            goalCollision = true;
-                        } else {
-                            const prevPlayerY = player.y - player.vy;
-                            if (prevPlayerY + player.height <= block.y) {
-                                player.vy = 0;
-                                player.y = block.y - player.height;
-                                player.isGrounded = true;
-                            } else if (prevPlayerY >= block.y + block.height) {
-                                player.vy = 0;
-                                player.y = block.y + block.height;
-                            }
-                            
-                            const prevPlayerX = player.x - player.vx;
-                            if (prevPlayerX + player.width <= block.x) {
-                                player.x = block.x - player.width;
-                            } else if (prevPlayerX >= block.x + block.width) {
-                                player.x = block.x + block.width;
-                            }
-                        }
-                    }
-                });
-
-                if (goalCollision) {
-                    nextLevel();
-                }
-            }
-
-            function gameLoop(timestamp) {
-                if (gameState !== 'playing') {
-                    requestAnimationFrame(gameLoop);
-                    return;
-                }
-
-                timeOfDay += (timestamp - lastTime) / 60000; 
-                lastTime = timestamp;
-                const bodyEl = document.body;
-                if (timeOfDay < 0.25) { 
-                    const progress = timeOfDay / 0.25;
-                    bodyEl.className = 'day';
-                } else if (timeOfDay < 0.5) { 
-                    const progress = (timeOfDay - 0.25) / 0.25;
-                    bodyEl.className = 'sunset';
-                } else if (timeOfDay < 0.75) { 
-                    const progress = (timeOfDay - 0.5) / 0.25;
-                    bodyEl.className = 'night';
-                } else { 
-                    const progress = (timeOfDay - 0.75) / 0.25;
-                    bodyEl.className = 'sunrise';
-                }
-                if (timeOfDay > 1) timeOfDay = 0;
-                
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                
-                if (gameMode === 'cubeJump') {
-                    player.vx = 0;
-                    if (keys['arrowleft'] || keys['a']) player.vx = -PLAYER_SPEED;
-                    if (keys['arrowright'] || keys['d']) player.vx = PLAYER_SPEED;
-                    if ((keys['arrowup'] || keys['w']) && player.isGrounded) {
-                        player.vy = PLAYER_JUMP_FORCE;
-                        player.isGrounded = false;
-                    }
-                    
-                    player.update();
-                    
-                    if (player.y > canvas.height) {
-                        gameState = 'gameOver';
-                        showMessage('Game Over. Try Again!');
-                    }
-
-                    currentLevel.blocks.forEach(block => {
-                        if (block.type === 'monster') {
-                            block.update(player.x);
-                        }
-                    });
-
-                    handleCollisions();
-                    currentLevel.draw();
-                    player.draw();
-
-                } else if (gameMode === 'basketball') {
-                    if (isShooting) {
-                        powerMeterEl.style.width = power + '%';
-                        power += powerDirection * 2; 
-                        if (power > 100) {
-                            power = 100;
-                            powerDirection = -1;
-                        } else if (power < 0) {
-                            power = 0;
-                            powerDirection = 1;
-                        }
-                    }
-
-                    if (ball.y > canvas.height + 50 || ball.x < -50 || ball.x > canvas.width + 50) {
-                        ball.x = 100;
-                        ball.y = canvas.height - 100;
-                        ball.vx = 0;
-                        ball.vy = 0;
-                    }
-
-                    ball.update();
-                    checkBallCollision(ball, hoop);
-                    
-                    ctx.fillStyle = '#f0f8ff';
-                    ctx.fillRect(0, 0, canvas.width, canvas.height);
-                    hoop.draw();
-                    ball.draw();
-                    
-                }
-
-                requestAnimationFrame(gameLoop);
-            }
-
-            startButton.addEventListener('click', () => {
-                gameMode = 'cubeJump';
-                basketballButton.textContent = 'Basketball Mode';
-                startButton.textContent = 'Start Game';
-                startButton.classList.remove('hidden');
-                basketballButton.classList.remove('hidden');
-                statsDisplay.classList.add('hidden');
-                basketballUI.classList.add('hidden'); // This line was removed
-                startGame();
-            });
-
-            basketballButton.addEventListener('click', () => {
-                gameMode = 'basketball';
-                startBasketballMode();
-            });
-            
-            window.addEventListener('keydown', (e) => {
-                keys[e.key.toLowerCase()] = true;
-                if (e.key === ' ' && gameMode === 'basketball' && !isShooting) {
-                    isShooting = true;
-                    power = 0;
-                    powerDirection = 1;
-                }
-            });
-
-            window.addEventListener('keyup', (e) => {
-                keys[e.key.toLowerCase()] = false;
-                if (e.key === ' ' && gameMode === 'basketball' && isShooting) {
-                    ball.vx = (power / 100) * 15;
-                    ball.vy = (power / 100) * -18;
-                    isShooting = false;
-                }
-            });
-
-            gameLoop(0);
-
-        })();
+        // Start the game
+        gameLoop();
     </script>
 </body>
 </html>
