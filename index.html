@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Platformer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c; /* Tailwind's gray-900 */
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+        canvas {
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            background-color: #2d3748; /* Tailwind's gray-800 */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 flex flex-col items-center justify-center p-4">
+    <div id="game-container" class="bg-gray-800 p-8 rounded-2xl shadow-xl flex flex-col items-center max-w-4xl w-full">
+        <h1 class="text-4xl sm:text-5xl font-bold mb-4 text-center">Web Platformer</h1>
+        <p class="text-gray-400 mb-6 text-center">Use the arrow keys or WASD to move and jump.</p>
+        <div id="game-ui" class="flex flex-col items-center w-full">
+            <div id="level-display" class="text-2xl font-bold mb-4">Level 1</div>
+            <canvas id="gameCanvas" width="800" height="500"></canvas>
+            <div id="message-box" class="mt-6 text-center text-lg sm:text-xl font-bold p-4 bg-gray-700 rounded-lg shadow-inner hidden"></div>
+            <button id="startButton" class="mt-6 px-8 py-4 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-full shadow-lg transition-transform transform hover:scale-105 active:scale-95">
+                Start Game
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Use a self-invoking function to avoid polluting the global scope
+        (function() {
+            // --- Global Variables & Setup ---
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const messageBox = document.getElementById('message-box');
+            const startButton = document.getElementById('startButton');
+            const levelDisplay = document.getElementById('level-display');
+
+            let gameState = 'menu';
+            let player;
+            let currentLevelIndex = 0;
+            let levels = [];
+            let lastTime = 0;
+            let keys = {};
+
+            // Constants for game physics
+            const GRAVITY = 0.5;
+            const PLAYER_JUMP_FORCE = -12;
+            const PLAYER_SPEED = 5;
+
+            // --- Game State Functions ---
+            function showMessage(message, buttonText = 'Restart') {
+                messageBox.textContent = message;
+                messageBox.classList.remove('hidden');
+                startButton.textContent = buttonText;
+                startButton.classList.remove('hidden');
+            }
+
+            function startGame() {
+                gameState = 'playing';
+                currentLevelIndex = 0;
+                player = new Player(100, 300, 30, 30);
+                loadLevel(currentLevelIndex);
+                messageBox.classList.add('hidden');
+                startButton.classList.add('hidden');
+                gameLoop(0); // Start the animation loop
+            }
+            
+            function restartGame() {
+                gameState = 'playing';
+                player = new Player(100, 300, 30, 30);
+                loadLevel(currentLevelIndex);
+                messageBox.classList.add('hidden');
+                startButton.classList.add('hidden');
+            }
+
+            function nextLevel() {
+                currentLevelIndex++;
+                if (currentLevelIndex < levels.length) {
+                    player.x = 100;
+                    player.y = 300;
+                    loadLevel(currentLevelIndex);
+                    levelDisplay.textContent = `Level ${currentLevelIndex + 1}`;
+                } else {
+                    gameState = 'win';
+                    showMessage('You Won! Congratulations!', 'Play Again');
+                }
+            }
+
+            // --- Classes (Replicating C++ structure) ---
+
+            /**
+             * Represents the Player.
+             * Handles position, velocity, movement, and drawing.
+             */
+            class Player {
+                constructor(x, y, width, height) {
+                    this.x = x;
+                    this.y = y;
+                    this.width = width;
+                    this.height = height;
+                    this.vx = 0;
+                    this.vy = 0;
+                    this.isGrounded = false;
+                }
+
+                update() {
+                    this.vy += GRAVITY;
+                    this.x += this.vx;
+                    this.y += this.vy;
+
+                    // Keep player within horizontal bounds
+                    if (this.x < 0) this.x = 0;
+                    if (this.x + this.width > canvas.width) this.x = canvas.width - this.width;
+                }
+
+                draw() {
+                    ctx.fillStyle = '#4299e1'; // Tailwind's blue-500
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                }
+            }
+
+            /**
+             * Represents a solid Block.
+             * Used for platform and level design.
+             */
+            class Block {
+                constructor(x, y, width, height, color, type = 'solid') {
+                    this.x = x;
+                    this.y = y;
+                    this.width = width;
+                    this.height = height;
+                    this.color = color;
+                    this.type = type;
+                }
+
+                draw() {
+                    ctx.fillStyle = this.color;
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                }
+            }
+            
+            class Spike extends Block {
+                constructor(x, y, width, height) {
+                    super(x, y, width, height, '#F05252', 'spike'); // Red color
+                }
+                draw() {
+                    ctx.fillStyle = this.color;
+                    ctx.beginPath();
+                    // Draw a series of triangles for the spikes
+                    for (let i = 0; i < this.width / 10; i++) {
+                        ctx.moveTo(this.x + (i * 10), this.y + this.height);
+                        ctx.lineTo(this.x + (i * 10) + 5, this.y);
+                        ctx.lineTo(this.x + (i * 10) + 10, this.y + this.height);
+                    }
+                    ctx.fill();
+                    ctx.closePath();
+                }
+            }
+
+            /**
+             * Manages a collection of blocks and loads level data.
+             */
+            class Level {
+                constructor(blocks) {
+                    this.blocks = blocks;
+                }
+
+                draw() {
+                    this.blocks.forEach(block => block.draw());
+                }
+            }
+
+            // --- Level Data ---
+            // A simple data structure to define our levels.
+            function createLevels() {
+                levels.push(new Level([
+                    new Block(0, canvas.height - 20, canvas.width, 20, '#5A67D8'), // Ground
+                    new Block(100, 400, 150, 20, '#D69E2E'),
+                    new Block(300, 300, 150, 20, '#38B2AC'),
+                    new Block(550, 200, 100, 20, '#F56565'),
+                    new Block(750, 150, 50, 20, '#A0AEC0', 'goal') // End block
+                ]));
+
+                levels.push(new Level([
+                    new Block(0, canvas.height - 20, canvas.width, 20, '#5A67D8'),
+                    new Spike(200, canvas.height - 20, 100, 20),
+                    new Block(400, 350, 100, 20, '#D69E2E'),
+                    new Block(550, 250, 100, 20, '#38B2AC'),
+                    new Block(700, 150, 100, 20, '#F56565'),
+                    new Block(750, 100, 50, 20, '#A0AEC0', 'goal') // End block
+                ]));
+
+                levels.push(new Level([
+                    new Block(0, canvas.height - 20, canvas.width, 20, '#5A67D8'),
+                    new Block(100, 400, 80, 20, '#ED8936'),
+                    new Block(300, 350, 80, 20, '#48BB78'),
+                    new Spike(400, 300, 50, 20),
+                    new Block(500, 300, 80, 20, '#4299E1'),
+                    new Block(700, 250, 80, 20, '#805AD5'),
+                    new Spike(750, 200, 50, 20),
+                    new Block(750, 150, 50, 20, '#A0AEC0', 'goal') // End block
+                ]));
+                
+                // New Levels
+                levels.push(new Level([
+                    new Block(0, canvas.height - 20, canvas.width, 20, '#5A67D8'),
+                    new Block(150, 450, 100, 20, '#D69E2E'),
+                    new Spike(300, 400, 50, 20),
+                    new Block(450, 350, 100, 20, '#38B2AC'),
+                    new Spike(600, 300, 50, 20),
+                    new Block(750, 250, 50, 20, '#F56565'),
+                    new Block(750, 150, 50, 20, '#A0AEC0', 'goal') // End block
+                ]));
+
+                levels.push(new Level([
+                    new Block(0, canvas.height - 20, canvas.width, 20, '#5A67D8'),
+                    new Spike(100, 400, 100, 20),
+                    new Block(250, 350, 80, 20, '#ED8936'),
+                    new Block(400, 300, 80, 20, '#48BB78'),
+                    new Block(550, 250, 80, 20, '#4299E1'),
+                    new Block(700, 200, 80, 20, '#805AD5'),
+                    new Block(750, 150, 50, 20, '#A0AEC0', 'goal') // End block
+                ]));
+            }
+
+            // --- Game Logic ---
+            function loadLevel(index) {
+                if (index >= 0 && index < levels.length) {
+                    player.isGrounded = false;
+                }
+            }
+
+            function checkCollision(obj1, obj2) {
+                return obj1.x < obj2.x + obj2.width &&
+                       obj1.x + obj1.width > obj2.x &&
+                       obj1.y < obj2.y + obj2.height &&
+                       obj1.y + obj1.height > obj2.y;
+            }
+
+            function handleCollisions() {
+                player.isGrounded = false;
+                let goalCollision = false;
+
+                levels[currentLevelIndex].blocks.forEach(block => {
+                    if (checkCollision(player, block)) {
+                        if (block.type === 'spike') {
+                            gameState = 'gameOver';
+                            showMessage('Game Over. Try Again!');
+                        } else if (block.type === 'goal') {
+                            goalCollision = true;
+                        } else {
+                            // Standard block collision logic
+                            const prevPlayerY = player.y - player.vy;
+                            if (prevPlayerY + player.height <= block.y) {
+                                player.vy = 0;
+                                player.y = block.y - player.height;
+                                player.isGrounded = true;
+                            } else if (prevPlayerY >= block.y + block.height) {
+                                player.vy = 0;
+                                player.y = block.y + block.height;
+                            }
+                            
+                            const prevPlayerX = player.x - player.vx;
+                            if (prevPlayerX + player.width <= block.x) {
+                                player.x = block.x - player.width;
+                            } else if (prevPlayerX >= block.x + block.width) {
+                                player.x = block.x + block.width;
+                            }
+                        }
+                    }
+                });
+
+                if (goalCollision) {
+                    nextLevel();
+                }
+            }
+
+            function gameLoop(timestamp) {
+                if (gameState === 'playing') {
+                    const deltaTime = timestamp - lastTime;
+                    lastTime = timestamp;
+
+                    // Handle input
+                    player.vx = 0;
+                    if (keys['ArrowLeft'] || keys['a']) player.vx = -PLAYER_SPEED;
+                    if (keys['ArrowRight'] || keys['d']) player.vx = PLAYER_SPEED;
+                    if ((keys['ArrowUp'] || keys['w']) && player.isGrounded) {
+                        player.vy = PLAYER_JUMP_FORCE;
+                        player.isGrounded = false;
+                    }
+                    
+                    // Update player
+                    player.update();
+
+                    // Handle collisions
+                    handleCollisions();
+
+                    // Check for lose condition (falling off the bottom)
+                    if (player.y > canvas.height) {
+                        gameState = 'gameOver';
+                        showMessage('Game Over. Try Again!');
+                    }
+
+                    // Render
+                    ctx.clearRect(0, 0, canvas.width, canvas.height); // Clear the canvas
+                    levels[currentLevelIndex].draw();
+                    player.draw();
+                }
+                requestAnimationFrame(gameLoop);
+            }
+
+            // --- Event Listeners ---
+            startButton.addEventListener('click', () => {
+                if (gameState === 'menu') {
+                    startGame();
+                } else if (gameState === 'gameOver' || gameState === 'win') {
+                    startGame();
+                }
+            });
+
+            window.addEventListener('keydown', (e) => {
+                keys[e.key.toLowerCase()] = true;
+            });
+
+            window.addEventListener('keyup', (e) => {
+                keys[e.key.toLowerCase()] = false;
+            });
+
+            // Initial setup
+            createLevels();
+        })();
+    </script>
+</body>
+</html>
