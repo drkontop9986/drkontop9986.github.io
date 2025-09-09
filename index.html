@@ -21,7 +21,8 @@
             background: linear-gradient(180deg, #87CEEB 0%, #B0E0E6 100%);
             transition: background 60s linear;
             position: relative;
-            overflow: hidden;
+            /* Prevent scrolling */
+            overflow: hidden; 
         }
 
         .day {
@@ -123,7 +124,6 @@
             background: linear-gradient(to right, red, yellow, green);
             transition: background 0.2s ease-in-out;
         }
-
     </style>
 </head>
 <body class="flex flex-col items-center justify-center p-4">
@@ -136,6 +136,10 @@
         <p class="text-gray-400 mb-6 text-center">Use the arrow keys or WASD to move and jump.</p>
         <div id="game-ui" class="flex flex-col items-center w-full">
             <div id="level-display" class="text-2xl font-bold mb-4">Level 1</div>
+            <div id="stats-display" class="flex justify-between w-full px-4 mb-4 hidden">
+                <div class="text-xl font-bold">Score: <span id="score-display">0</span></div>
+                <div class="text-xl font-bold">Time: <span id="timer-display">60</span>s</div>
+            </div>
             <canvas id="gameCanvas" width="900" height="550"></canvas>
             <div id="message-box" class="mt-6 text-center text-lg sm:text-xl font-bold p-4 bg-gray-700 rounded-lg shadow-inner hidden"></div>
             <div id="game-controls" class="mt-6 flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4 items-center w-full justify-center">
@@ -167,6 +171,9 @@
             const basketballButton = document.getElementById('basketballButton');
             const basketballUI = document.getElementById('basketball-ui');
             const powerMeterEl = document.getElementById('powerMeter');
+            const statsDisplay = document.getElementById('stats-display');
+            const scoreDisplay = document.getElementById('score-display');
+            const timerDisplay = document.getElementById('timer-display');
 
             let gameState = 'menu';
             let gameMode = 'cubeJump'; // 'cubeJump' or 'basketball'
@@ -183,6 +190,9 @@
             let isShooting = false;
             let power = 0;
             let powerDirection = 1;
+            let score = 0;
+            let timer = 60;
+            let gameInterval;
             let shotResultText = '';
 
             // Constants for game physics
@@ -199,6 +209,8 @@
                 startButton.classList.remove('hidden');
                 basketballButton.classList.add('hidden');
                 basketballUI.classList.add('hidden');
+                statsDisplay.classList.add('hidden');
+                clearInterval(gameInterval); // Stop the timer
             }
 
             function startGame() {
@@ -216,13 +228,26 @@
             function startBasketballMode() {
                 gameMode = 'basketball';
                 gameState = 'playing';
+                score = 0;
+                timer = 60;
+                scoreDisplay.textContent = score;
+                timerDisplay.textContent = timer;
                 ball = new Ball(100, canvas.height - 100, 15);
                 hoop = new Hoop(canvas.width - 150, canvas.height - 200, 100);
                 messageBox.classList.add('hidden');
                 startButton.classList.add('hidden');
                 basketballUI.classList.remove('hidden');
                 levelDisplay.textContent = `Basketball Mode`;
+                statsDisplay.classList.remove('hidden');
                 gameLoop(0);
+                gameInterval = setInterval(() => {
+                    timer--;
+                    timerDisplay.textContent = timer;
+                    if (timer <= 0) {
+                        gameState = 'gameOver';
+                        showMessage(`Time's up! Your final score is: ${score}`);
+                    }
+                }, 1000);
             }
 
             function nextLevel() {
@@ -366,7 +391,9 @@
                     this.vy = 0;
                 }
                 update() {
+                    // Gravity
                     this.vy += GRAVITY;
+                    // Apply velocity
                     this.x += this.vx;
                     this.y += this.vy;
                 }
@@ -443,16 +470,44 @@
                        obj1.y < obj2.y + obj2.height &&
                        obj1.y + obj1.height > obj2.y;
             }
-
+            
+            // Check ball collision for the basketball mode
             function checkBallCollision(ball, hoop) {
                 // Ball collision with rim
-                if (ball.x + ball.radius > hoop.x && ball.x - ball.radius < hoop.x + hoop.width &&
-                    ball.y + ball.radius > hoop.y && ball.y - ball.radius < hoop.y + hoop.height) {
-                    ball.vy *= -0.8;
-                    ball.vx *= 0.8;
-                    ball.y = hoop.y - ball.radius;
+                const rimY = hoop.y;
+                const rimX = hoop.x;
+                const rimWidth = hoop.width;
+            
+                // Check if the ball is within the horizontal bounds of the rim
+                if (ball.x + ball.radius > rimX && ball.x - ball.radius < rimX + rimWidth) {
+                    // Check for vertical collision from above
+                    if (ball.y + ball.radius > rimY && ball.y - ball.radius < rimY + hoop.height) {
+                        // Collision occurred, bounce
+                        ball.vy *= -0.8;
+                        ball.vx *= 0.8;
+                        ball.y = rimY - ball.radius; // Correct position to prevent sinking
+                    }
                 }
-                // Ball collision with ground
+            
+                // Check if the ball goes through the hoop from top to bottom
+                if (ball.x > rimX && ball.x < rimX + rimWidth && 
+                    ball.y > rimY && ball.vy > 0) {
+                    if (hoop.scored === false) {
+                        score += 10;
+                        scoreDisplay.textContent = score;
+                        hoop.scored = true;
+                        // Reset the ball after a score
+                        setTimeout(() => {
+                            ball.x = 100;
+                            ball.y = canvas.height - 100;
+                            ball.vx = 0;
+                            ball.vy = 0;
+                            hoop.scored = false;
+                        }, 500); // Wait half a second before resetting
+                    }
+                }
+            
+                // Collision with ground
                 if (ball.y + ball.radius > canvas.height - 20) {
                     ball.vy *= -0.8;
                     ball.vx *= 0.8;
@@ -529,9 +584,9 @@
                 if (gameMode === 'cubeJump') {
                     // Update cube jump logic
                     player.vx = 0;
-                    if (keys['ArrowLeft'] || keys['a']) player.vx = -PLAYER_SPEED;
-                    if (keys['ArrowRight'] || keys['d']) player.vx = PLAYER_SPEED;
-                    if ((keys['ArrowUp'] || keys['w']) && player.isGrounded) {
+                    if (keys['arrowleft'] || keys['a']) player.vx = -PLAYER_SPEED;
+                    if (keys['arrowright'] || keys['d']) player.vx = PLAYER_SPEED;
+                    if ((keys['arrowup'] || keys['w']) && player.isGrounded) {
                         player.vy = PLAYER_JUMP_FORCE;
                         player.isGrounded = false;
                     }
@@ -557,7 +612,7 @@
                     // Update basketball logic
                     if (isShooting) {
                         powerMeterEl.style.width = power + '%';
-                        power += powerDirection;
+                        power += powerDirection * 2; // Increase power speed
                         if (power > 100) {
                             power = 100;
                             powerDirection = -1;
@@ -567,16 +622,17 @@
                         }
                     }
 
-                    ball.update();
-                    checkBallCollision(ball, hoop);
-
-                    // Check if ball went in
-                    if (ball.x > hoop.x && ball.x < hoop.x + hoop.width &&
-                        ball.y > hoop.y && ball.y < hoop.y + ball.radius + 10 && ball.vy > 0) {
-                        showMessage('SWISH! You scored!', 'Play Again');
-                        gameState = 'gameOver';
+                    // Reset ball if it goes off screen
+                    if (ball.y > canvas.height + 50 || ball.x < -50 || ball.x > canvas.width + 50) {
+                        ball.x = 100;
+                        ball.y = canvas.height - 100;
+                        ball.vx = 0;
+                        ball.vy = 0;
                     }
 
+                    ball.update();
+                    checkBallCollision(ball, hoop);
+                    
                     // Render basketball mode
                     ctx.fillStyle = '#f0f8ff';
                     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -596,6 +652,7 @@
                 startButton.classList.remove('hidden');
                 basketballButton.classList.remove('hidden');
                 basketballUI.classList.add('hidden');
+                statsDisplay.classList.add('hidden');
                 startGame();
             });
 
